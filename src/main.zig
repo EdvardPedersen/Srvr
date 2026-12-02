@@ -72,6 +72,17 @@ pub fn render_page(writer: *std.Io.Writer, page: [] const u8, pages: map_type) v
     writer.print("</main>\n", .{}) catch unreachable;
 }
 
+pub fn get_cert(init: std.process.Init) !void {
+    var write_buf: [1024]u8 = undefined;
+    const url = "https://acme-staging-v02.api.letsencrypt.org/directory";
+    var client: std.http.Client = .{.allocator = init.gpa, .io = init.io};
+    defer client.deinit();
+    var writer = std.Io.File.stdout().writer(init.io, &write_buf);
+    const res = try client.fetch(.{ .location = .{.url = url}, .method = .GET, .response_writer = &writer.interface});
+    std.debug.print("{}", .{res});
+    
+}
+
 
 pub fn main(init: std.process.Init) !void{
     std.debug.print("Hello world\n", .{});
@@ -82,6 +93,17 @@ pub fn main(init: std.process.Init) !void{
     const buf_size = 4096;
     var recv: [buf_size]u8 = undefined;
     var send: [buf_size]u8 = undefined;
+
+    var args = try init.minimal.args.iterateAllocator(init.gpa);
+    defer args.deinit();
+
+    while(args.next()) |arg| {
+        std.debug.print("ARG: {s}\n", .{arg});
+        if(std.mem.eql(u8, arg, "--get_cert")) {
+            try get_cert(init);
+            return;
+        }
+    }
 
     var pages = map_type.init(init.gpa);
 
